@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laravel Debugging — الدليل العملي الشامل</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ===== CSS Variables ===== */
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1a2235;
+  --surface3: #1e2d45;
+  --border: #1e3a5f;
+  --border2: #2563eb22;
+  --accent: #3b82f6;
+  --accent2: #06b6d4;
+  --accent3: #8b5cf6;
+  --green: #10b981;
+  --red: #ef4444;
+  --orange: #f59e0b;
+  --yellow: #fbbf24;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #64748b;
+  --code-bg: #0d1117;
+  --telescope: #f59e0b;
+  --debugbar: #10b981;
+  --clockwork: #8b5cf6;
+  --ray: #ef4444;
+  --glow: 0 0 30px #3b82f620;
+  --glow2: 0 0 60px #3b82f610;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Tajawal', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+/* ===== Noise texture overlay ===== */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ===== Grid lines background ===== */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border2) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 16px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== HERO ===== */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 80px 16px 60px;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-glow {
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #3b82f615 0%, transparent 70%);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: pulse-glow 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.6; }
+  50% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 6px 18px;
+  font-size: 13px;
+  color: var(--accent2);
+  margin-bottom: 28px;
+  animation: fade-down 0.6s ease both;
+}
+
+.hero-badge::before {
+  content: '';
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: blink 1.5s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.hero h1 {
+  font-size: clamp(2.2rem, 7vw, 4rem);
+  font-weight: 900;
+  line-height: 1.2;
+  margin-bottom: 20px;
+  animation: fade-up 0.7s 0.1s ease both;
+}
+
+.hero h1 span {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent3) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero p {
+  font-size: clamp(1rem, 3vw, 1.2rem);
+  color: var(--text2);
+  max-width: 600px;
+  margin: 0 auto 40px;
+  animation: fade-up 0.7s 0.2s ease both;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 40px;
+  animation: fade-up 0.7s 0.3s ease both;
+}
+
+.stat-item {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 24px;
+  text-align: center;
+}
+
+.stat-item .num {
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-item .label { font-size: 12px; color: var(--text3); }
+
+.scroll-hint {
+  animation: bounce 2s ease-in-out infinite, fade-up 0.7s 0.5s ease both;
+  color: var(--text3);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.scroll-hint::after {
+  content: '↓';
+  font-size: 1.2rem;
+  color: var(--accent);
+}
+
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(8px)} }
+@keyframes fade-up { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fade-down { from{opacity:0;transform:translateY(-20px)} to{opacity:1;transform:translateY(0)} }
+
+/* ===== NAV ===== */
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10,14,26,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 16px;
+}
+
+.nav-inner {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  gap: 12px;
+}
+
+.nav-logo {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--accent);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-logo span {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.nav-links {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nav-links::-webkit-scrollbar { display: none; }
+
+.nav-links a {
+  color: var(--text3);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: all 0.2s;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.nav-links a:hover { color: var(--text); background: var(--surface2); }
+.nav-links a.active { color: var(--accent); background: var(--surface2); }
+
+/* ===== SECTION ===== */
+.section {
+  padding: 70px 0;
+  position: relative;
+  z-index: 1;
+}
+
+.section-header {
+  margin-bottom: 40px;
+}
+
+.section-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--accent2);
+  margin-bottom: 12px;
+}
+
+.section-tag::before {
+  content: '';
+  width: 20px;
+  height: 2px;
+  background: var(--accent2);
+}
+
+.section h2 {
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.section h2 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.section-desc {
+  color: var(--text2);
+  margin-top: 10px;
+  font-size: 1.05rem;
+  max-width: 650px;
+}
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.card:hover { border-color: var(--accent)44; transform: translateY(-2px); box-shadow: var(--glow); }
+.card:hover::before { opacity: 1; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+
+/* ===== ERROR TYPES ===== */
+.error-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+
+.error-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  border-top: 3px solid;
+  transition: transform 0.2s;
+}
+
+.error-card:hover { transform: translateY(-3px); }
+.error-card.syntax { border-top-color: var(--red); }
+.error-card.runtime { border-top-color: var(--orange); }
+.error-card.logic { border-top-color: var(--yellow); }
+
+.error-icon { font-size: 2rem; margin-bottom: 10px; }
+.error-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+.error-card p { font-size: 0.9rem; color: var(--text2); }
+.error-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  margin-top: 10px;
+  font-weight: 600;
+}
+.syntax .error-badge { background: #ef444420; color: var(--red); }
+.runtime .error-badge { background: #f59e0b20; color: var(--orange); }
+.logic .error-badge { background: #fbbf2420; color: var(--yellow); }
+
+/* ===== CODE BLOCK ===== */
+.code-block {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 16px 0;
+  font-family: 'JetBrains Mono', monospace;
+  direction: ltr;
+}
+
+.code-header {
+  background: var(--surface2);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.code-dots { display: flex; gap: 6px; }
+.code-dots span {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+.code-dots span:nth-child(1) { background: var(--red); }
+.code-dots span:nth-child(2) { background: var(--orange); }
+.code-dots span:nth-child(3) { background: var(--green); }
+
+.code-lang {
+  font-size: 11px;
+  color: var(--text3);
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.code-body {
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+
+.code-body pre { white-space: pre-wrap; word-break: break-word; }
+
+.kw { color: #c792ea; }
+.fn { color: #82aaff; }
+.str { color: #c3e88d; }
+.cm { color: #546e7a; }
+.var { color: #f07178; }
+.num { color: #f78c6c; }
+.cls { color: #ffcb6b; }
+
+/* ===== TOOL CARDS ===== */
+.tool-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.tool-card:hover { transform: translateY(-3px); box-shadow: var(--glow); }
+
+.tool-header {
+  padding: 20px 24px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tool-icon {
+  width: 46px; height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+
+.tool-icon.telescope { background: #f59e0b20; }
+.tool-icon.debugbar { background: #10b98120; }
+.tool-icon.clockwork { background: #8b5cf620; }
+.tool-icon.ray { background: #ef444420; }
+
+.tool-meta h3 { font-size: 1.05rem; font-weight: 700; }
+.tool-meta p { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+.tool-badge {
+  margin-right: auto;
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.tool-badge.official { background: #3b82f620; color: var(--accent); }
+.tool-badge.lib { background: #10b98120; color: var(--green); }
+.tool-badge.ext { background: #8b5cf620; color: var(--accent3); }
+.tool-badge.paid { background: #ef444420; color: var(--red); }
+
+.tool-body { padding: 20px 24px; }
+
+.feature-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.feature-list li {
+  font-size: 14px;
+  color: var(--text2);
+  padding-right: 20px;
+  position: relative;
+}
+
+.feature-list li::before {
+  content: '✓';
+  position: absolute;
+  right: 0;
+  color: var(--green);
+  font-weight: 700;
+}
+
+.when-use {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+
+.when-use strong { color: var(--accent2); display: block; margin-bottom: 4px; font-size: 12px; }
+
+/* ===== MOCK UI (Telescope & Debugbar) ===== */
+.mock-telescope {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 14px;
+  direction: ltr;
+}
+
+.mock-telescope-header {
+  background: #111;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #222;
+}
+
+.mock-telescope-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--telescope);
+}
+
+.mock-telescope-title { font-size: 11px; color: #666; font-family: 'JetBrains Mono', monospace; }
+
+.mock-sidebar {
+  display: flex;
+  height: 180px;
+}
+
+.mock-nav {
+  width: 110px;
+  background: #0d0d0d;
+  border-left: 1px solid #222;
+  padding: 10px 0;
+}
+
+.mock-nav-item {
+  padding: 6px 12px;
+  font-size: 10px;
+  color: #444;
+  font-family: 'JetBrains Mono', monospace;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.mock-nav-item:hover { color: #888; background: #111; }
+.mock-nav-item.active { color: var(--telescope); background: #1a1400; }
+
+.mock-content {
+  flex: 1;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.mock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  border-bottom: 1px solid #111;
+}
+
+.mock-row:first-child { background: #1a1a2e; }
+.mock-row .method { color: var(--red); font-weight: 700; }
+.mock-row .path { color: #aaa; flex: 1; }
+.mock-row .status { color: var(--red); }
+.mock-row .time { color: #555; font-size: 9px; }
+
+.mock-debugbar {
+  background: #1a1a2e;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 16px;
+  direction: ltr;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.debug-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.debug-item .di-icon { font-size: 14px; }
+.debug-item .di-val { color: var(--green); font-weight: 600; }
+.debug-item .di-label { color: #555; }
+
+/* ===== COMPARISON TABLE ===== */
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 20px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.compare-table th {
+  background: var(--surface2);
+  padding: 12px 16px;
+  text-align: right;
+  font-weight: 700;
+  color: var(--text2);
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+.compare-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border)88;
+  vertical-align: top;
+  text-align: center;
+}
+
+.compare-table tr:last-child td { border-bottom: none; }
+.compare-table tr:nth-child(even) td { background: var(--surface)66; }
+
+.compare-table .check { color: var(--green); font-size: 16px; }
+.compare-table .cross { color: var(--red); font-size: 16px; }
+.compare-table .partial { color: var(--orange); font-size: 16px; }
+
+/* ===== SIMULATION ===== */
+.simulation-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.sim-header {
+  background: var(--surface);
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sim-error-badge {
+  background: #ef444420;
+  border: 1px solid var(--red);
+  color: var(--red);
+  padding: 4px 14px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sim-title { font-weight: 700; font-size: 1.05rem; }
+
+.sim-body { padding: 24px; }
+
+.sim-scenario {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  color: var(--text2);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sim-scenario .icon { font-size: 1.5rem; }
+
+.sim-question { font-weight: 700; margin-bottom: 14px; color: var(--text); }
+
+.sim-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.sim-btn {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 20px;
+  cursor: pointer;
+  text-align: right;
+  font-family: 'Tajawal', sans-serif;
+  font-size: 15px;
+  color: var(--text);
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.sim-btn:hover { border-color: var(--accent); background: var(--surface2); transform: translateX(-4px); }
+.sim-btn.selected-good { border-color: var(--green); background: #10b98110; }
+.sim-btn.selected-ok { border-color: var(--orange); background: #f59e0b10; }
+.sim-btn.selected-bad { border-color: var(--red); background: #ef444410; }
+
+.sim-btn .btn-icon { font-size: 1.3rem; flex-shrink: 0; }
+.sim-btn .btn-text { flex: 1; }
+.sim-btn .btn-tool { font-size: 11px; color: var(--text3); background: var(--surface2); padding: 2px 8px; border-radius: 6px; }
+
+.sim-result {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: none;
+  animation: fade-up 0.4s ease;
+}
+
+.sim-result.visible { display: block; }
+
+.sim-result-header {
+  padding: 12px 16px;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-result.result-telescope .sim-result-header { background: #f59e0b15; color: var(--telescope); }
+.sim-result.result-logs .sim-result-header { background: #ef444415; color: var(--red); }
+.sim-result.result-dd .sim-result-header { background: #3b82f615; color: var(--accent); }
+
+.sim-result-body { padding: 16px; font-size: 13px; color: var(--text2); }
+
+.sim-result-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.tip-box {
+  background: var(--surface);
+  border: 1px solid var(--accent)33;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--accent2);
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.sim-reset-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 20px;
+  color: var(--text2);
+  cursor: pointer;
+  font-family: 'Tajawal', sans-serif;
+  font-size: 14px;
+  margin-top: 16px;
+  transition: all 0.2s;
+  display: none;
+}
+
+.sim-reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+.sim-reset-btn.visible { display: block; }
+
+/* ===== PRACTICE ===== */
+.practice-section .question-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+
+.question-card .q-num {
+  font-size: 12px;
+  color: var(--text3);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.question-card .q-text {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-family: 'Tajawal', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  text-align: right;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.choice-btn:hover:not(:disabled) { border-color: var(--accent)66; background: var(--surface2); }
+.choice-btn:disabled { cursor: not-allowed; }
+.choice-btn.correct { border-color: var(--green); background: #10b98115; color: var(--green); }
+.choice-btn.wrong { border-color: var(--red); background: #ef444415; color: var(--red); }
+
+.choice-letter {
+  width: 28px; height: 28px;
+  border-radius: 8px;
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.choice-btn.correct .choice-letter { background: var(--green)22; }
+.choice-btn.wrong .choice-letter { background: var(--red)22; }
+
+.q-feedback {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  display: none;
+}
+
+.q-feedback.show { display: block; animation: fade-up 0.3s ease; }
+.q-feedback.ok { background: #10b98115; border: 1px solid var(--green)44; color: var(--green); }
+.q-feedback.no { background: #ef444415; border: 1px solid var(--red)44; color: var(--red); }
+
+/* ===== SCENARIOS ===== */
+.scenario-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.scenario-header {
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+  user-select: none;
+}
+
+.scenario-header:hover { background: var(--surface); }
+
+.scenario-num {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.scenario-title { font-weight: 700; font-size: 14px; flex: 1; }
+.scenario-arrow { color: var(--text3); transition: transform 0.3s; font-size: 12px; }
+.scenario-header.open .scenario-arrow { transform: rotate(180deg); }
+
+.scenario-body {
+  padding: 0 20px;
+  max-height: 0;
+  overflow: auto;
+  transition: max-height 0.4s ease, padding 0.3s;
+}
+
+.scenario-body.open {
+  max-height: 600px;
+  padding: 0 20px 20px;
+}
+
+.problem-box {
+  background: var(--surface);
+  border-right: 3px solid var(--red);
+  border-radius: 0 8px 8px 0;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.solution-box {
+  background: var(--surface);
+  border-right: 3px solid var(--green);
+  border-radius: 0 8px 8px 0;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.problem-box strong, .solution-box strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.problem-box strong { color: var(--red); }
+.solution-box strong { color: var(--green); }
+
+/* ===== FLOW ===== */
+.flow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+}
+
+.flow-step {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 0 0 30px 0;
+  position: relative;
+}
+
+.flow-step:last-child { padding-bottom: 0; }
+
+.flow-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 19px;
+  top: 44px;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, var(--accent)44, transparent);
+}
+
+.flow-num {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--surface2);
+  border: 2px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--accent);
+  flex-shrink: 0;
+  box-shadow: 0 0 15px var(--accent)33;
+}
+
+.flow-content {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  flex: 1;
+}
+
+.flow-content h4 { font-weight: 700; margin-bottom: 6px; }
+.flow-content p { font-size: 14px; color: var(--text2); }
+
+/* ===== CHALLENGES ===== */
+.challenge-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 24px;
+  margin-bottom: 14px;
+}
+
+.challenge-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.challenge-level {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-weight: 700;
+}
+
+.level-easy { background: #10b98120; color: var(--green); }
+.level-medium { background: #f59e0b20; color: var(--orange); }
+.level-hard { background: #ef444420; color: var(--red); }
+
+.challenge-title { font-weight: 700; font-size: 1rem; }
+
+.challenge-desc { font-size: 14px; color: var(--text2); margin-bottom: 14px; }
+
+.challenge-hint-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-family: 'Tajawal', sans-serif;
+  font-size: 13px;
+  color: var(--text3);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.challenge-hint-btn:hover { border-color: var(--accent)66; color: var(--accent); }
+
+.challenge-hint {
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--accent)33;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--accent2);
+  display: none;
+}
+
+.challenge-hint.show { display: block; animation: fade-up 0.3s ease; }
+
+/* ===== CHEATSHEET ===== */
+.cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.cheat-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.cheat-card-header {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cheat-card-header .icon { font-size: 1.1rem; }
+
+.cheat-items { padding: 14px 18px; }
+
+.cheat-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border)55;
+  font-size: 13px;
+}
+
+.cheat-item:last-child { border-bottom: none; }
+
+.cheat-cmd {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--accent2);
+  flex-shrink: 0;
+}
+
+.cheat-desc { color: var(--text2); font-size: 13px; }
+
+/* ===== PROGRESS ===== */
+.progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+  z-index: 200;
+  transition: width 0.1s;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ===== FOOTER ===== */
+footer {
+  padding: 40px 16px;
+  text-align: center;
+  border-top: 1px solid var(--border);
+  position: relative;
+  z-index: 1;
+}
+
+footer p { color: var(--text3); font-size: 14px; }
+footer p span { color: var(--accent); }
+
+/* ===== TYPING CURSOR ===== */
+.typing-text::after {
+  content: '|';
+  animation: blink 0.7s ease-in-out infinite;
+  color: var(--accent);
+}
+
+/* ===== Divider ===== */
+.divider {
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--border), transparent);
+  margin: 0;
+}
+
+/* ===== INFO GRID ===== */
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.info-item {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+}
+
+.info-item .i-icon { font-size: 1.8rem; margin-bottom: 8px; }
+.info-item h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.info-item p { font-size: 12px; color: var(--text3); }
+
+/* ===== SCORE ===== */
+.score-display {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.score-label { font-size: 14px; color: var(--text2); }
+.score-num { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+
+/* ===== Animations ===== */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.reveal.in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 640px) {
+  .hero { padding: 70px 16px 50px; }
+  .hero-stats { gap: 12px; }
+  .stat-item { padding: 10px 16px; }
+  .stat-item .num { font-size: 1.4rem; }
+  .section { padding: 50px 0; }
+  .tool-header { flex-wrap: wrap; }
+  .tool-badge { margin-right: 0; }
+  .compare-table { font-size: 12px; }
+  .compare-table th, .compare-table td { padding: 8px 10px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Progress Bar -->
+<div class="progress-bar" id="progressBar"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">
+      <span>🐛</span>
+      Laravel Debugging
+    </div>
+    <div class="nav-links">
+      <a href="#intro">المقدمة</a>
+      <a href="#tools">الأدوات</a>
+      <a href="#libs">المكتبات</a>
+      <a href="#sim">التجربة</a>
+      <a href="#practice">التدريب</a>
+      <a href="#scenarios">سيناريوهات</a>
+      <a href="#flow">الخطوات</a>
+      <a href="#cheat">Cheatsheet</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-badge">كورس تفاعلي عملي — Arabic</div>
+  <h1>
+    إتقن <span>Laravel Debugging</span><br>من الصفر
+  </h1>
+  <p>دليلك الشامل لفهم وتطبيق أدوات الـ Debugging في Laravel — من ()dd للـ Telescope — بأسلوب عملي وتفاعلي </p>
+  <div class="hero-stats">
+    <div class="stat-item">
+      <div class="num">9</div>
+      <div class="label">سكشن تعليمي</div>
+    </div>
+    <div class="stat-item">
+      <div class="num">4</div>
+      <div class="label">أداة احترافية</div>
+    </div>
+    <div class="stat-item">
+      <div class="num">∞</div>
+      <div class="label">تمارين تفاعلية</div>
+    </div>
+  </div>
+  <div class="scroll-hint" onclick="document.getElementById('intro').scrollIntoView({behavior:'smooth'})">
+    ابدأ رحلتك
+  </div>
+</section>
+
+<!-- SECTION 1: INTRO -->
+<section class="section" id="intro">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">01 — المقدمة</div>
+      <h2>يعني إيه <em>Debugging</em>؟</h2>
+      <p class="section-desc">Debugging هو فن اكتشاف وإصلاح الأخطاء في الكود. في Laravel، عندك أدوات قوية جداً تخليك تلاقي أي مشكلة بسرعة وكفاءة.</p>
+    </div>
+
+    <div class="grid-2 reveal">
+      <div class="card">
+        <div style="font-size:2rem;margin-bottom:12px">🔍</div>
+        <h3 style="font-weight:700;margin-bottom:8px">ما هو الـ Debugging؟</h3>
+        <p style="color:var(--text2);font-size:14px">هو عملية البحث عن الأخطاء (Bugs) في البرنامج وفهم سببها ثم إصلاحها. الاسم جاء من قصة فعلية لـ Grace Hopper لما لاقت حشرة (bug) داخل الكمبيوتر!</p>
+      </div>
+      <div class="card">
+        <div style="font-size:2rem;margin-bottom:12px">⚡</div>
+        <h3 style="font-weight:700;margin-bottom:8px">ليه مهم في Laravel؟</h3>
+        <p style="color:var(--text2);font-size:14px">Laravel تطبيق ضخم — فيه Requests, Queries, Jobs, Events. لو معندكش أدوات debugging قوية هتضيع وقت كتير في البحث عن مشاكل بسيطة.</p>
+      </div>
+    </div>
+
+    <div style="margin-top:30px" class="reveal">
+      <h3 style="font-weight:700;margin-bottom:20px;font-size:1.1rem">أنواع الأخطاء الثلاث:</h3>
+      <div class="error-cards">
+        <div class="error-card syntax">
+          <div class="error-icon">🔴</div>
+          <h3>Syntax Error</h3>
+          <p>خطأ في كتابة الكود نفسه — Laravel مش قادرة تفهم الكود أصلاً</p>
+          <div class="error-badge">يُكتشف فوراً</div>
+          <div class="code-block" style="margin-top:12px">
+            <div class="code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span class="code-lang">PHP</span>
+            </div>
+            <div class="code-body"><pre><span class="kw">echo</span> <span class="str">"Hello"</span> <span class="cm">// ← ناقص فاصلة منقوطة</span>
+<span class="var">$name</span> = <span class="str">"Laravel"</span><span class="kw">;</span></pre></div>
+          </div>
+        </div>
+        <div class="error-card runtime">
+          <div class="error-icon">🟠</div>
+          <h3>Runtime Error</h3>
+          <p>الكود صح نحوياً لكن بيحصل خطأ وقت التشغيل مثل Division by Zero أو Null exception</p>
+          <div class="error-badge">بيظهر وقت التشغيل</div>
+          <div class="code-block" style="margin-top:12px">
+            <div class="code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span class="code-lang">PHP</span>
+            </div>
+            <div class="code-body"><pre><span class="var">$user</span> = <span class="cls">User</span>::<span class="fn">find</span>(<span class="num">999</span>);
+<span class="kw">echo</span> <span class="var">$user</span>->name; <span class="cm">// Null!</span></pre></div>
+          </div>
+        </div>
+        <div class="error-card logic">
+          <div class="error-icon">🟡</div>
+          <h3>Logic Error</h3>
+          <p>الكود شغال بدون أخطاء لكن بيعمل حاجة غلط! ده الأصعب في الاكتشاف</p>
+          <div class="error-badge">الأصعب في التشخيص</div>
+          <div class="code-block" style="margin-top:12px">
+            <div class="code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span class="code-lang">PHP</span>
+            </div>
+            <div class="code-body"><pre><span class="cm">// المفروض يحسب المتوسط</span>
+<span class="var">$avg</span> = <span class="var">$a</span> + <span class="var">$b</span> / <span class="num">2</span>; <span class="cm">// ← خطأ رياضي!</span>
+<span class="cm">// الصح: ($a + $b) / 2</span></pre></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 2: BASIC TOOLS -->
+<section class="section" id="tools">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">02 — الأدوات الأساسية</div>
+      <h2>أدوات <em>Debugging</em> الأساسية</h2>
+      <p class="section-desc">Laravel فيها أدوات built-in قوية جداً تبدأ بيها في أي مشكلة.</p>
+    </div>
+
+    <!-- dd / dump -->
+    <div class="card reveal" style="margin-bottom:20px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="background:#3b82f620;border-radius:10px;padding:10px;font-size:1.4rem">🔎</div>
+        <div>
+          <h3 style="font-weight:700; direction:ltr;text-align:right;">dd() و dump()</h3>
+          <p style="font-size:13px;color:var(--text3)">الأكثر استخداماً في الـ debugging اليومي</p>
+        </div>
+      </div>
+      <div class="grid-2" style="gap:12px">
+        <div>
+          <p style="font-size:13px;color:var(--text2);margin-bottom:10px"><strong style="color:var(--text)">dd()</strong> — Die & Dump: يطبع القيمة ويوقف التنفيذ</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span class="code-lang">PHP</span>
+            </div>
+            <div class="code-body"><pre><span class="var">$user</span> = <span class="cls">User</span>::<span class="fn">find</span>(<span class="num">1</span>);
+<span class="fn">dd</span>(<span class="var">$user</span>); <span class="cm">// يوقف هنا</span>
+
+<span class="cm">// يمكنك تمرير أكتر من قيمة</span>
+<span class="fn">dd</span>(<span class="var">$user</span>, <span class="var">$request</span>->all(), <span class="var">$data</span>);</pre></div>
+          </div>
+        </div>
+        <div>
+          <p style="font-size:13px;color:var(--text2);margin-bottom:10px"><strong style="color:var(--text)">dump()</strong> — بس من غير ما يوقف التنفيذ</p>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span class="code-lang">PHP</span>
+            </div>
+            <div class="code-body"><pre><span class="fn">dump</span>(<span class="var">$user</span>); <span class="cm">// يطبع ويكمل</span>
+
+<span class="cm">// للـ collections</span>
+<span class="cls">User</span>::<span class="fn">all</span>()-><span class="fn">dd</span>();
+<span class="cls">User</span>::<span class="fn">all</span>()-><span class="fn">dump</span>();</pre></div>
+          </div>
+        </div>
+      </div>
+      <div class="tip-box" style="margin-top:14px">
+        <span>💡</span>
+        <span>استخدم <code style="font-family:'JetBrains Mono';background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px">ddd()</code> لو شغال مع Telescope — بيعرض الـ dump جوا Telescope بشكل أجمل!</span>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div class="card reveal" style="margin-bottom:20px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="background:#10b98120;border-radius:10px;padding:10px;font-size:1.4rem">📋</div>
+        <div>
+          <h3 style="font-weight:700">Logs — storage/logs/laravel.log</h3>
+          <p style="font-size:13px;color:var(--text3)">سجّل الأحداث والأخطاء بدون ما توقف التطبيق</p>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">PHP — LogController</span>
+        </div>
+        <div class="code-body"><pre><span class="kw">use</span> <span class="cls">Illuminate\Support\Facades\Log</span>;
+
+<span class="cm">// مستويات مختلفة</span>
+<span class="cls">Log</span>::<span class="fn">info</span>(<span class="str">'User logged in'</span>, [<span class="str">'id'</span> => <span class="var">$user</span>->id]);
+<span class="cls">Log</span>::<span class="fn">warning</span>(<span class="str">'Low stock'</span>, [<span class="str">'product'</span> => <span class="var">$product</span>->name]);
+<span class="cls">Log</span>::<span class="fn">error</span>(<span class="str">'Payment failed'</span>, [<span class="str">'error'</span> => <span class="var">$e</span>-><span class="fn">getMessage</span>()]);
+<span class="cls">Log</span>::<span class="fn">debug</span>(<span class="str">'Query result'</span>, [<span class="str">'data'</span> => <span class="var">$data</span>]);
+
+<span class="cm">// قراءة الـ log بالـ terminal</span>
+<span class="cm">// tail -f storage/logs/laravel.log</span></pre></div>
+      </div>
+      <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px">
+        <span style="background:#3b82f615;border:1px solid #3b82f633;color:var(--accent);padding:4px 12px;border-radius:8px;font-size:12px">debug</span>
+        <span style="background:#10b98115;border:1px solid #10b98133;color:var(--green);padding:4px 12px;border-radius:8px;font-size:12px">info</span>
+        <span style="background:#f59e0b15;border:1px solid #f59e0b33;color:var(--orange);padding:4px 12px;border-radius:8px;font-size:12px">warning</span>
+        <span style="background:#ef444415;border:1px solid #ef444433;color:var(--red);padding:4px 12px;border-radius:8px;font-size:12px">error</span>
+        <span style="background:#ef444415;border:1px solid #ef444433;color:var(--red);padding:4px 12px;border-radius:8px;font-size:12px">critical</span>
+      </div>
+    </div>
+
+    <!-- try/catch -->
+    <div class="card reveal" style="margin-bottom:20px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="background:#8b5cf620;border-radius:10px;padding:10px;font-size:1.4rem">🛡️</div>
+        <div>
+          <h3 style="font-weight:700">try / catch</h3>
+          <p style="font-size:13px;color:var(--text3)">التعامل مع الاستثناءات بشكل آمن ومحكم</p>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">PHP</span>
+        </div>
+        <div class="code-body"><pre><span class="kw">try</span> {
+    <span class="var">$user</span> = <span class="cls">User</span>::<span class="fn">findOrFail</span>(<span class="var">$id</span>);
+    <span class="var">$payment</span> = <span class="var">$user</span>-><span class="fn">pay</span>(<span class="var">$amount</span>);
+
+} <span class="kw">catch</span> (\<span class="cls">ModelNotFoundException</span> <span class="var">$e</span>) {
+    <span class="cls">Log</span>::<span class="fn">error</span>(<span class="str">'User not found'</span>, [<span class="str">'id'</span> => <span class="var">$id</span>]);
+    <span class="kw">return</span> <span class="fn">response</span>()-><span class="fn">json</span>([<span class="str">'error'</span> => <span class="str">'User not found'</span>], <span class="num">404</span>);
+
+} <span class="kw">catch</span> (\<span class="cls">Exception</span> <span class="var">$e</span>) {
+    <span class="cls">Log</span>::<span class="fn">critical</span>(<span class="str">'Payment failed'</span>, [
+        <span class="str">'message'</span> => <span class="var">$e</span>-><span class="fn">getMessage</span>(),
+        <span class="str">'trace'</span>   => <span class="var">$e</span>-><span class="fn">getTraceAsString</span>(),
+    ]);
+    <span class="kw">return</span> <span class="fn">response</span>()-><span class="fn">json</span>([<span class="str">'error'</span> => <span class="str">'Server error'</span>], <span class="num">500</span>);
+}</pre></div>
+      </div>
+    </div>
+
+    <!-- report & render -->
+    <div class="card reveal">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <div style="background:#f59e0b20;border-radius:10px;padding:10px;font-size:1.4rem">⚙️</div>
+        <div>
+          <h3 style="font-weight:700; direction:ltr;text-align:right;">report() و render()</h3>
+          <p style="font-size:13px;color:var(--text3)">تخصيص تعامل Laravel مع الاستثناءات في Handler</p>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">App\Exceptions\Handler.php</span>
+        </div>
+        <div class="code-body"><pre><span class="kw">public function</span> <span class="fn">register</span>(): <span class="cls">void</span>
+{
+    <span class="cm">// report() — تسجيل أخطاء مخصصة</span>
+    <span class="var">$this</span>-><span class="fn">reportable</span>(<span class="kw">function</span> (<span class="cls">InvalidOrderException</span> <span class="var">$e</span>) {
+        <span class="cls">Log</span>::<span class="fn">channel</span>(<span class="str">'orders'</span>)-><span class="fn">error</span>(<span class="var">$e</span>-><span class="fn">getMessage</span>());
+    });
+
+    <span class="cm">// render() — تحكم في شكل الـ response</span>
+    <span class="var">$this</span>-><span class="fn">renderable</span>(<span class="kw">function</span> (<span class="cls">NotFoundHttpException</span> <span class="var">$e</span>) {
+        <span class="kw">return</span> <span class="fn">response</span>()-><span class="fn">view</span>(<span class="str">'errors.404'</span>, [], <span class="num">404</span>);
+    });
+}</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 3: LIBRARIES -->
+<section class="section" id="libs">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">03 — المكتبات الاحترافية</div>
+      <h2>أدوات <em>Debugging</em> القوية 🔥</h2>
+      <p class="section-desc">ارتقِ بـ debugging عندك باستخدام أدوات احترافية تختصر عليك الوقت وتكشف مشاكل مستحيل تلاقيها بالطرق العادية.</p>
+    </div>
+
+    <!-- Telescope -->
+    <div class="tool-card reveal" style="margin-bottom:20px">
+      <div class="tool-header">
+        <div class="tool-icon telescope">🔭</div>
+        <div class="tool-meta">
+          <h3>Laravel Telescope</h3>
+          <p>أداة مراقبة رسمية من فريق Laravel</p>
+        </div>
+        <span class="tool-badge official">Official</span>
+      </div>
+      <div class="tool-body">
+        <div class="grid-2" style="gap:16px">
+          <div>
+            <ul class="feature-list">
+              <li>مراقبة كل الـ HTTP Requests</li>
+              <li>عرض كل الـ Database Queries</li>
+              <li>تتبع الـ Jobs والـ Queues</li>
+              <li>رؤية كل الـ Exceptions في مكان واحد</li>
+              <li>مراقبة الـ Cache وال Emails</li>
+              <li>تتبع الـ Scheduled Commands</li>
+            </ul>
+            <div class="when-use">
+              <strong>⏰ امتى تستخدمه؟</strong>
+              في بيئة الـ Development والـ Staging لتتبع كل حاجة بيعملها التطبيق. مثالي لتشخيص N+1 Query Problems والـ Slow Requests.
+            </div>
+          </div>
+          <div>
+            <p style="font-size:13px;color:var(--text2);margin-bottom:10px">التثبيت:</p>
+            <div class="code-block" style="margin:0">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">Terminal</span>
+              </div>
+              <div class="code-body"><pre>composer require laravel/telescope
+  --dev
+
+php artisan telescope:install
+php artisan migrate
+
+<span class="cm"># افتح: /telescope</span></pre></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mock Telescope UI -->
+        <div class="mock-telescope">
+          <div class="mock-telescope-header">
+            <div class="mock-telescope-dot"></div>
+            <div class="mock-telescope-title">Laravel Telescope — localhost:8000/telescope</div>
+          </div>
+          <div class="mock-sidebar">
+            <div class="mock-nav">
+              <div class="mock-nav-item active">Requests</div>
+              <div class="mock-nav-item">Queries</div>
+              <div class="mock-nav-item">Exceptions</div>
+              <div class="mock-nav-item">Jobs</div>
+              <div class="mock-nav-item">Logs</div>
+              <div class="mock-nav-item">Cache</div>
+              <div class="mock-nav-item">Commands</div>
+            </div>
+            <div class="mock-content">
+              <div class="mock-row">
+                <span class="method">POST</span>
+                <span class="path">/api/payment</span>
+                <span class="status">500</span>
+                <span class="time">2s ago</span>
+              </div>
+              <div class="mock-row">
+                <span class="method" style="color:var(--green)">GET</span>
+                <span class="path">/api/users</span>
+                <span class="status" style="color:var(--green)">200</span>
+                <span class="time">5s ago</span>
+              </div>
+              <div class="mock-row">
+                <span class="method" style="color:var(--orange)">PUT</span>
+                <span class="path">/api/profile</span>
+                <span class="status" style="color:var(--orange)">422</span>
+                <span class="time">12s ago</span>
+              </div>
+              <div class="mock-row" style="background:none">
+                <span class="method" style="color:var(--green)">GET</span>
+                <span class="path">/dashboard</span>
+                <span class="status" style="color:var(--green)">200</span>
+                <span class="time">30s ago</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Debugbar -->
+    <div class="tool-card reveal" style="margin-bottom:20px">
+      <div class="tool-header">
+        <div class="tool-icon debugbar">📊</div>
+        <div class="tool-meta">
+          <h3>Laravel Debugbar</h3>
+          <p>شريط مراقبة داخل الصفحة مباشرة</p>
+        </div>
+        <span class="tool-badge lib">Package</span>
+      </div>
+      <div class="tool-body">
+        <div class="grid-2" style="gap:16px">
+          <div>
+            <ul class="feature-list">
+              <li>يظهر عدد الـ Queries وتفاصيلها</li>
+              <li>وقت تنفيذ الـ Request كاملاً</li>
+              <li>استهلاك الـ Memory</li>
+              <li>عرض الـ Session والـ Cookies</li>
+              <li>مستوى استهلاك الـ Routes</li>
+              <li>لا يحتاج تصفح صفحة منفصلة</li>
+            </ul>
+            <div class="when-use">
+              <strong>⏰ امتى تستخدمه؟</strong>
+              عند تطوير صفحات الـ Web العادية. مثالي لاكتشاف المشاكل أثناء التصفح مباشرة دون الحاجة لفتح تاب تاني.
+            </div>
+          </div>
+          <div>
+            <p style="font-size:13px;color:var(--text2);margin-bottom:10px">التثبيت:</p>
+            <div class="code-block" style="margin:0">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">Terminal</span>
+              </div>
+              <div class="code-body"><pre>composer require barryvdh/
+laravel-debugbar --dev
+
+<span class="cm"># في .env:</span>
+DEBUGBAR_ENABLED=true
+
+<span class="cm"># يظهر تلقائياً أسفل الصفحة</span></pre></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mock Debugbar UI -->
+        <div class="mock-debugbar">
+          <div class="debug-item">
+            <span class="di-icon">⏱</span>
+            <span class="di-val">142ms</span>
+            <span class="di-label">Request</span>
+          </div>
+          <div class="debug-item" style="border-right:1px solid #222;border-left:1px solid #222;padding:0 14px">
+            <span class="di-icon">🗄</span>
+            <span class="di-val" style="color:var(--orange)">23</span>
+            <span class="di-label">Queries</span>
+          </div>
+          <div class="debug-item">
+            <span class="di-icon">💾</span>
+            <span class="di-val">8.4MB</span>
+            <span class="di-label">Memory</span>
+          </div>
+          <div class="debug-item" style="border-right:1px solid #222;padding-right:14px;margin-right:4px">
+            <span class="di-icon">🗂</span>
+            <span class="di-val">5</span>
+            <span class="di-label">Bindings</span>
+          </div>
+          <div class="debug-item">
+            <span class="di-icon">🚦</span>
+            <span class="di-val" style="color:var(--green)">200 OK</span>
+            <span class="di-label">Status</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clockwork -->
+    <div class="tool-card reveal" style="margin-bottom:20px">
+      <div class="tool-header">
+        <div class="tool-icon clockwork">⏰</div>
+        <div class="tool-meta">
+          <h3>Clockwork</h3>
+          <p>بديل للـ Debugbar يعمل مع Browser DevTools</p>
+        </div>
+        <span class="tool-badge lib">Package</span>
+      </div>
+      <div class="tool-body">
+        <div class="grid-2" style="gap:16px">
+          <div>
+            <ul class="feature-list">
+              <li>يعمل داخل DevTools مباشرة</li>
+              <li>لا يؤثر على شكل الصفحة</li>
+              <li>يدعم الـ REST APIs بشكل أفضل</li>
+              <li>تتبع الـ Queue والـ Commands</li>
+              <li>مناسب للـ JSON/API Applications</li>
+            </ul>
+            <div class="when-use">
+              <strong>⏰ امتى تستخدمه؟</strong>
+              لما تكون بتطور API وعايز تشوف الـ queries والـ performance جوا الـ Chrome DevTools.
+            </div>
+          </div>
+          <div>
+            <div class="code-block" style="margin:0">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">Terminal</span>
+              </div>
+              <div class="code-body"><pre>composer require itsgoingd/clockwork
+  --dev
+
+<span class="cm"># ثبّت Chrome extension</span>
+<span class="cm"># من Chrome Web Store: Clockwork</span>
+
+<span class="cm"># بيظهر تاب جديد في DevTools</span></pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ray -->
+    <div class="tool-card reveal">
+      <div class="tool-header">
+        <div class="tool-icon ray">🌟</div>
+        <div class="tool-meta">
+          <h3>Ray (by Spatie)</h3>
+          <p>أداة debugging خارجية احترافية جداً</p>
+        </div>
+        <span class="tool-badge paid">Paid</span>
+      </div>
+      <div class="tool-body">
+        <div class="grid-2" style="gap:16px">
+          <div>
+            <ul class="feature-list">
+              <li>نافذة desktop منفصلة للـ debugging</li>
+              <li>عرض البيانات بشكل جميل جداً</li>
+              <li>تصفية وفلترة الـ data</li>
+              <li>يدعم PHP وJavaScript وكتير</li>
+              <li>tracking للـ slow queries تلقائياً</li>
+            </ul>
+            <div class="when-use">
+              <strong>⏰ امتى تستخدمه؟</strong>
+              لو بتعمل debugging كتير وعايز أفضل تجربة مرئية. يستاهل الاستثمار فيه.
+            </div>
+          </div>
+          <div>
+            <div class="code-block" style="margin:0">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">PHP</span>
+              </div>
+              <div class="code-body"><pre>composer require spatie/laravel-ray
+  --dev
+
+<span class="cm">// في الكود</span>
+<span class="fn">ray</span>(<span class="var">$user</span>);
+<span class="fn">ray</span>(<span class="var">$query</span>)-><span class="fn">green</span>();
+<span class="fn">ray</span>()-><span class="fn">showQueries</span>();
+<span class="fn">ray</span>()-><span class="fn">measure</span>();</pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARISON TABLE -->
+    <div class="reveal" style="margin-top:30px">
+      <h3 style="font-weight:700;margin-bottom:6px;font-size:1.1rem">🧠 مقارنة سريعة — امتى تستخدم كل أداة؟</h3>
+      <p style="font-size:14px;color:var(--text2);margin-bottom:16px">جدول مقارنة شامل يساعدك تختار الأداة الصح في كل موقف</p>
+      <div style="overflow-x:auto;border-radius:12px">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>الميزة</th>
+              <th>Telescope</th>
+              <th>Debugbar</th>
+              <th>Clockwork</th>
+              <th>Ray</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>يعمل مع APIs</td>
+              <td><span class="check">✓</span></td>
+              <td><span class="cross">✗</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+            </tr>
+            <tr>
+              <td>يعمل مع Web pages</td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+            </tr>
+            <tr>
+              <td>يراقب Queues/Jobs</td>
+              <td><span class="check">✓</span></td>
+              <td><span class="partial">~</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+            </tr>
+            <tr>
+              <td>يحتاج Browser Extension</td>
+              <td><span class="cross">✗</span></td>
+              <td><span class="cross">✗</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="cross">✗</span></td>
+            </tr>
+            <tr>
+              <td>مجاني بالكامل</td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="check">✓</span></td>
+              <td><span class="cross">✗</span></td>
+            </tr>
+            <tr>
+              <td>يحتفظ بسجل الـ Requests</td>
+              <td><span class="check">✓</span></td>
+              <td><span class="cross">✗</span></td>
+              <td><span class="partial">~</span></td>
+              <td><span class="check">✓</span></td>
+            </tr>
+            <tr>
+              <td>سهولة الاستخدام</td>
+              <td>⭐⭐⭐⭐</td>
+              <td>⭐⭐⭐⭐⭐</td>
+              <td>⭐⭐⭐</td>
+              <td>⭐⭐⭐⭐⭐</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 4: SIMULATION -->
+<section class="section" id="sim">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">04 — المحاكاة التفاعلية</div>
+      <h2><em>Debugging</em> Simulation 🚀</h2>
+      <p class="section-desc">جرّب بنفسك — اختار الأداة الصح وشوف النتيجة!</p>
+    </div>
+
+    <div class="simulation-box reveal">
+      <div class="sim-header">
+        <div class="sim-error-badge">500 Error</div>
+        <div class="sim-title">السيناريو: API بيرجع Server Error!</div>
+      </div>
+      <div class="sim-body">
+        <div class="sim-scenario">
+          <span class="icon">📱</span>
+          <div>
+            <strong style="display:block;margin-bottom:4px;color:var(--text)">الموقف:</strong>
+            فريق الـ Frontend بيبلغك إن الـ API endpoint <code style="background:var(--code-bg);padding:2px 6px;border-radius:4px;font-family:'JetBrains Mono';font-size:12px">POST /api/v1/payment</code> بيرجع <span style="color:var(--red);font-weight:700">500 Internal Server Error</span> عند كل محاولة دفع. ماتعرفش السبب. إيه خطوتك الأولى؟
+          </div>
+        </div>
+
+        <p class="sim-question">🤔 اختار الأداة اللي هتستخدمها أولاً:</p>
+
+        <div class="sim-options" id="simOptions">
+          <button class="sim-btn" onclick="chooseSim('telescope')">
+            <span class="btn-icon">🔭</span>
+            <span class="btn-text">افتح Telescope وشوف الـ Request</span>
+            <span class="btn-tool">Telescope</span>
+          </button>
+          <button class="sim-btn" onclick="chooseSim('logs')">
+            <span class="btn-icon">📋</span>
+            <span class="btn-text">افتح laravel.log وابحث عن الـ error</span>
+            <span class="btn-tool">Log Files</span>
+          </button>
+          <button class="sim-btn" onclick="chooseSim('dd')">
+            <span class="btn-icon">🔎</span>
+            <span class="btn-text">حط dd() في الـ controller وشوف البيانات</span>
+            <span class="btn-tool">dd()</span>
+          </button>
+        </div>
+
+        <!-- Telescope Result -->
+        <div class="sim-result result-telescope" id="result-telescope">
+          <div class="sim-result-header">🔭 نتيجة Telescope</div>
+          <div class="sim-result-body">
+            <div class="mock-telescope" style="margin-bottom:14px">
+              <div class="mock-telescope-header">
+                <div class="mock-telescope-dot"></div>
+                <div class="mock-telescope-title">Telescope > Exceptions</div>
+              </div>
+              <div style="padding:12px;font-family:'JetBrains Mono';font-size:11px;direction:ltr">
+                <div style="color:var(--red);margin-bottom:6px">❌ Stripe\Exception\InvalidRequestException</div>
+                <div style="color:#666;margin-bottom:4px">Message: No such customer: 'cus_DELETED123'</div>
+                <div style="color:#555;margin-bottom:4px">File: app/Services/PaymentService.php:47</div>
+                <div style="color:#444">Query: SELECT * FROM subscriptions WHERE user_id = 5 (0.3ms)</div>
+              </div>
+            </div>
+            <p style="margin-bottom:10px">🎯 <strong>اكتشفت المشكلة:</strong> الـ Stripe customer ID للـ user محذوف من Stripe dashboard لكن لسه موجود في Database!</p>
+            <div class="tip-box">
+              <span>✅</span>
+              <span><strong>Telescope هو الأفضل هنا</strong> — بيعرضلك الـ exception بالتفصيل + الـ query اللي اتنفذ + الـ request data كلها في مكان واحد.</span>
+            </div>
+          </div>
+          <div class="sim-result-footer">
+            <div class="code-block" style="margin:0">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">الحل</span>
+              </div>
+              <div class="code-body"><pre><span class="cm">// في PaymentService.php</span>
+<span class="kw">try</span> {
+    <span class="var">$customer</span> = \<span class="cls">Stripe\Customer</span>::<span class="fn">retrieve</span>(
+        <span class="var">$user</span>->stripe_id
+    );
+} <span class="kw">catch</span> (\<span class="cls">Stripe\Exception\InvalidRequestException</span> <span class="var">$e</span>) {
+    <span class="cm">// أعد إنشاء الـ customer</span>
+    <span class="var">$user</span>-><span class="fn">createAsStripeCustomer</span>();
+}</pre></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Logs Result -->
+        <div class="sim-result result-logs" id="result-logs">
+          <div class="sim-result-header">📋 نتيجة الـ Laravel Log</div>
+          <div class="sim-result-body">
+            <div class="code-block" style="margin-bottom:14px;direction:ltr">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">storage/logs/laravel.log</span>
+              </div>
+              <div class="code-body"><pre style="font-size:11px"><span style="color:#555">[2024-01-15 14:23:45]</span> <span class="kw">local.ERROR:</span>
+<span class="var">No such customer: 'cus_DELETED123'</span>
+<span style="color:#555">{"exception":"[object] (Stripe\\Exception...</span>
+<span style="color:#555">PaymentService.php:47)</span></pre></div>
+            </div>
+            <p style="margin-bottom:10px">✅ لاقيت الـ error في الـ log. بس الـ log بيديك معلومات أقل من Telescope.</p>
+            <div class="tip-box">
+              <span>⚠️</span>
+              <span><strong>الـ Logs مفيدة</strong> لكن بتحتاج تقرأ الـ stack trace بإيدك. Telescope أسهل وأوضح في التصفح.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- dd Result -->
+        <div class="sim-result result-dd" id="result-dd">
+          <div class="sim-result-header">🔎 نتيجة dd()</div>
+          <div class="sim-result-body">
+            <div class="code-block" style="margin-bottom:14px">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">PHP</span>
+              </div>
+              <div class="code-body"><pre><span class="kw">public function</span> <span class="fn">createPayment</span>(<span class="cls">Request</span> <span class="var">$request</span>)
+{
+    <span class="var">$user</span> = <span class="fn">auth</span>()-><span class="fn">user</span>();
+    <span class="fn">dd</span>(<span class="var">$user</span>->stripe_id); <span class="cm">// "cus_DELETED123"</span>
+    <span class="cm">// 💡 شفت الـ stripe_id موجود</span>
+    <span class="cm">// بس لازم تتحقق من Stripe نفسه!</span>
+}</pre></div>
+            </div>
+            <p style="margin-bottom:10px">🔵 dd() بيساعدك تشوف البيانات لكن في الـ APIs بيكسر الـ response ويرجع HTML بدل JSON.</p>
+            <div class="tip-box">
+              <span>💡</span>
+              <span><strong>dd() في APIs مشكلة</strong> — الـ Frontend هيستلم HTML مش JSON. استخدم <code style="font-family:'JetBrains Mono';background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px">Log::debug()</code> أو Telescope بدلاً منه.</span>
+            </div>
+          </div>
+        </div>
+
+        <button class="sim-reset-btn" id="simResetBtn" onclick="resetSim()">🔄 إعادة المحاولة</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 5: PRACTICE -->
+<section class="section practice-section" id="practice">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">05 — التدريب التفاعلي</div>
+      <h2>اختبر <em>معلوماتك</em></h2>
+      <p class="section-desc">حل الأسئلة دي وهتعرف إزيك في الـ debugging!</p>
+    </div>
+
+    <div class="score-display reveal">
+      <span class="score-label">نتيجتك الحالية</span>
+      <span class="score-num"><span id="scoreNum">0</span> / <span id="totalNum">5</span></span>
+    </div>
+
+    <!-- Q1 -->
+    <div class="question-card reveal">
+      <div class="q-num">السؤال 1 من 5</div>
+      <div class="q-text">عندك الكود ده وبيرجع Null بدل بيانات الـ user. إيه أفضل طريقة للـ debugging؟</div>
+      <div class="code-block" style="margin-bottom:16px">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">PHP</span>
+        </div>
+        <div class="code-body"><pre><span class="var">$user</span> = <span class="cls">User</span>::<span class="fn">where</span>(<span class="str">'email'</span>, <span class="var">$email</span>)
+    -><span class="fn">where</span>(<span class="str">'active'</span>, <span class="kw">true</span>)
+    -><span class="fn">first</span>();
+<span class="cm">// $user = null ???</span></pre></div>
+      </div>
+      <div class="choices" id="q1">
+        <button class="choice-btn" onclick="answer(this,'q1','A','B')">
+          <span class="choice-letter">A</span>
+          <span>حط <code>dd($user)</code> بعد الـ query</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q1','B','B')">
+          <span class="choice-letter">B</span>
+          <span>استخدم <code>dd($email)</code> الأول، وبعدين تحقق من قيمة active في الـ DB</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q1','C','B')">
+          <span class="choice-letter">C</span>
+          <span>اعمل <code>Log::info($user)</code></span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q1','D','B')">
+          <span class="choice-letter">D</span>
+          <span>افتح Telescope وشوف الـ query</span>
+        </button>
+      </div>
+      <div class="q-feedback" id="fb-q1"></div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="question-card reveal">
+      <div class="q-num">السؤال 2 من 5</div>
+      <div class="q-text">عندك Job بيفشل في الـ Queue ومش عارف السبب. إيه أفضل أداة تستخدمها؟</div>
+      <div class="choices" id="q2">
+        <button class="choice-btn" onclick="answer(this,'q2','A','A')">
+          <span class="choice-letter">A</span>
+          <span>Laravel Telescope — بيتتبع الـ Jobs وبيعرض الـ exceptions</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q2','B','A')">
+          <span class="choice-letter">B</span>
+          <span>Debugbar — بيعرض معلومات الـ Job</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q2','C','A')">
+          <span class="choice-letter">C</span>
+          <span>dd() في handle() method</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q2','D','A')">
+          <span class="choice-letter">D</span>
+          <span>echo في الـ Job class</span>
+        </button>
+      </div>
+      <div class="q-feedback" id="fb-q2"></div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="question-card reveal">
+      <div class="q-num">السؤال 3 من 5</div>
+      <div class="q-text">صفحة بتاخد وقت طويل تتحمل (5+ seconds). إيه أسرع طريقة تكتشف السبب؟</div>
+      <div class="choices" id="q3">
+        <button class="choice-btn" onclick="answer(this,'q3','A','C')">
+          <span class="choice-letter">A</span>
+          <span>راجع الـ laravel.log</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q3','B','C')">
+          <span class="choice-letter">B</span>
+          <span>حط try/catch في كل مكان</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q3','C','C')">
+          <span class="choice-letter">C</span>
+          <span>Debugbar — بيعرض عدد الـ queries ووقت كل واحدة → تكتشف N+1</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q3','D','C')">
+          <span class="choice-letter">D</span>
+          <span>استخدم dd() في كل function</span>
+        </button>
+      </div>
+      <div class="q-feedback" id="fb-q3"></div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="question-card reveal">
+      <div class="q-num">السؤال 4 من 5</div>
+      <div class="q-text">إيه الفرق الأساسي بين <code>dd()</code> و <code>dump()</code>؟</div>
+      <div class="choices" id="q4">
+        <button class="choice-btn" onclick="answer(this,'q4','A','A')">
+          <span class="choice-letter">A</span>
+          <span>dd() يوقف تنفيذ الكود بعد الطباعة، dump() مش بيوقف</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q4','B','A')">
+          <span class="choice-letter">B</span>
+          <span>dump() أسرع من dd()</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q4','C','A')">
+          <span class="choice-letter">C</span>
+          <span>dd() للـ arrays بس، dump() لكل حاجة</span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q4','D','A')">
+          <span class="choice-letter">D</span>
+          <span>مفيش فرق بينهم</span>
+        </button>
+      </div>
+      <div class="q-feedback" id="fb-q4"></div>
+    </div>
+
+    <!-- Q5 -->
+    <div class="question-card reveal">
+      <div class="q-num">السؤال 5 من 5</div>
+      <div class="q-text">عايز تحفظ سجل دائم لكل عمليات الـ payment في ملف log منفصل. إيه الكود الصح؟</div>
+      <div class="code-block" style="margin-bottom:16px">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">logging.php — channels</span>
+        </div>
+        <div class="code-body"><pre><span class="str">'payments'</span> => [
+    <span class="str">'driver'</span> => <span class="str">'daily'</span>,
+    <span class="str">'path'</span>   => <span class="fn">storage_path</span>(<span class="str">'logs/payments.log'</span>),
+    <span class="str">'days'</span>   => <span class="num">30</span>,
+],</pre></div>
+      </div>
+      <div class="choices" id="q5">
+        <button class="choice-btn" onclick="answer(this,'q5','A','B')">
+          <span class="choice-letter">A</span>
+          <span><code>Log::info('payment', $data);</code></span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q5','B','B')">
+          <span class="choice-letter">B</span>
+          <span><code>Log::channel('payments')->info('Payment done', $data);</code></span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q5','C','B')">
+          <span class="choice-letter">C</span>
+          <span><code>Log::stack(['payments'])->debug($data);</code></span>
+        </button>
+        <button class="choice-btn" onclick="answer(this,'q5','D','B')">
+          <span class="choice-letter">D</span>
+          <span><code>Log::error($data, 'payments');</code></span>
+        </button>
+      </div>
+      <div class="q-feedback" id="fb-q5"></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 6: SCENARIOS -->
+<section class="section" id="scenarios">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">06 — سيناريوهات حقيقية</div>
+      <h2>مشاكل <em>حقيقية</em> + حلول عملية</h2>
+      <p class="section-desc">مشاكل بتقابل كل Laravel developer — مع خطوات الحل خطوة بخطوة</p>
+    </div>
+
+    <div id="scenarios-list">
+      <div class="scenario-card reveal">
+        <div class="scenario-header" onclick="toggleScenario(this)">
+          <div class="scenario-num">1</div>
+          <div class="scenario-title">🐌 الصفحة بطيئة جداً — N+1 Query Problem</div>
+          <div class="scenario-arrow">▼</div>
+        </div>
+        <div class="scenario-body">
+          <div class="problem-box">
+            <strong>🔴 المشكلة</strong>
+            عندك صفحة بتعرض 50 user مع الـ posts بتاعتهم، والصفحة بتاخد 8 ثواني تتحمل. الـ Debugbar بيقولك 51 query!
+          </div>
+          <div class="code-block">
+            <div class="code-header">
+              <div class="code-dots"><span></span><span></span><span></span></div>
+              <span class="code-lang">الكود المشكلة</span>
+            </div>
+            <div class="code-body"><pre><span class="var">$users</span> = <span class="cls">User</span>::<span class="fn">all</span>(); <span class="cm">// query 1</span>
+<span class="kw">foreach</span> (<span class="var">$users</span> <span class="kw">as</span> <span class="var">$user</span>) {
+    <span class="kw">echo</span> <span class="var">$user</span>->posts-><span class="fn">count</span>(); <span class="cm">// query لكل user!</span>
+}</pre></div>
+          </div>
+          <div class="solution-box" style="margin-top:10px">
+            <strong>✅ الحل — Eager Loading</strong>
+            <div class="code-block" style="margin-top:10px">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">الحل</span>
+              </div>
+              <div class="code-body"><pre><span class="cm">// Eager Loading → 2 queries بس!</span>
+<span class="var">$users</span> = <span class="cls">User</span>::<span class="fn">with</span>(<span class="str">'posts'</span>)-><span class="fn">get</span>();
+
+<span class="cm">// أو withCount للعد فقط</span>
+<span class="var">$users</span> = <span class="cls">User</span>::<span class="fn">withCount</span>(<span class="str">'posts'</span>)-><span class="fn">get</span>();</pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scenario-card reveal">
+        <div class="scenario-header" onclick="toggleScenario(this)">
+          <div class="scenario-num">2</div>
+          <div class="scenario-title">💥 419 Page Expired — CSRF Token Error</div>
+          <div class="scenario-arrow">▼</div>
+        </div>
+        <div class="scenario-body">
+          <div class="problem-box">
+            <strong>🔴 المشكلة</strong>
+            User بيعمل submit للـ form ويجيله "419 | Page Expired". الـ form شغال من الـ browser لكن مش من الـ mobile app.
+          </div>
+          <div class="solution-box">
+            <strong>✅ الحل</strong>
+            <div class="code-block" style="margin-top:10px">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">PHP</span>
+              </div>
+              <div class="code-body"><pre><span class="cm">// في app/Http/Middleware/VerifyCsrfToken.php</span>
+<span class="kw">protected</span> <span class="var">$except</span> = [
+    <span class="str">'api/*'</span>, <span class="cm">// استثناء الـ API routes</span>
+];
+
+<span class="cm">// أو في الـ form تأكد من @csrf</span>
+<span class="kw"><</span>form<span class="kw">></span>
+    @csrf
+    ...
+<span class="kw"></</span>form<span class="kw">></span></pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scenario-card reveal">
+        <div class="scenario-header" onclick="toggleScenario(this)">
+          <div class="scenario-num">3</div>
+          <div class="scenario-title">🔒 403 Forbidden — Authorization Issue</div>
+          <div class="scenario-arrow">▼</div>
+        </div>
+        <div class="scenario-body">
+          <div class="problem-box">
+            <strong>🔴 المشكلة</strong>
+            User بيقولك إنه مش قادر يوصل لصفحة معينة ويجيله 403. Admin بيقدر يوصل بس الـ regular user لأ.
+          </div>
+          <div class="solution-box">
+            <strong>✅ طريقة الـ Debug</strong>
+            <div class="code-block" style="margin-top:10px">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">PHP</span>
+              </div>
+              <div class="code-body"><pre><span class="cm">// في الـ Policy أو Gate</span>
+<span class="kw">public function</span> <span class="fn">update</span>(<span class="cls">User</span> <span class="var">$user</span>, <span class="cls">Post</span> <span class="var">$post</span>)
+{
+    <span class="fn">dd</span>(<span class="var">$user</span>->role, <span class="var">$user</span>->id === <span class="var">$post</span>->user_id);
+    <span class="cm">// هتشوف بالظبط المشكلة فين</span>
+    <span class="kw">return</span> <span class="var">$user</span>->id === <span class="var">$post</span>->user_id;
+}</pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scenario-card reveal">
+        <div class="scenario-header" onclick="toggleScenario(this)">
+          <div class="scenario-num">4</div>
+          <div class="scenario-title">📧 Emails مش بتتبعت في Production</div>
+          <div class="scenario-arrow">▼</div>
+        </div>
+        <div class="scenario-body">
+          <div class="problem-box">
+            <strong>🔴 المشكلة</strong>
+            الـ emails شغالة في local بس في production مش بتوصل للـ users وفي الـ log مافيش errors!
+          </div>
+          <div class="solution-box">
+            <strong>✅ خطوات الـ Debug</strong>
+            <div class="code-block" style="margin-top:10px">
+              <div class="code-header">
+                <div class="code-dots"><span></span><span></span><span></span></div>
+                <span class="code-lang">Steps</span>
+              </div>
+              <div class="code-body"><pre><span class="cm">// 1. تحقق من .env</span>
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.mailtrap.io <span class="cm">// production!؟</span>
+
+<span class="cm">// 2. تحقق إن Queue worker شغال</span>
+<span class="cm">// php artisan queue:work</span>
+
+<span class="cm">// 3. شوف failed_jobs table</span>
+<span class="cls">DB</span>::<span class="fn">table</span>(<span class="str">'failed_jobs'</span>)-><span class="fn">get</span>();
+
+<span class="cm">// 4. Telescope > Mail section</span></pre></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 7: FLOW -->
+<section class="section" id="flow">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">07 — خطوات الحل</div>
+      <h2>Debugging <em>Flow</em> المثالي</h2>
+      <p class="section-desc">اتبع الخطوات دي في أي مشكلة وهتحلها بأسرع وقت</p>
+    </div>
+
+    <div class="flow-steps reveal">
+      <div class="flow-step">
+        <div class="flow-num">1</div>
+        <div class="flow-content">
+          <h4>🔍 اجمع المعلومات</h4>
+          <p>إيه بالظبط الـ error message؟ امتى بيحصل؟ على إيه حساب؟ هل بيحصل دايماً؟ شوف الـ laravel.log وTelescope.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">2</div>
+        <div class="flow-content">
+          <h4>🎯 اعمل Reproduce للمشكلة</h4>
+          <p>حاول تعيد المشكلة في بيئة الـ development. لو مش قادر تعيدها، اسأل الـ user عن الخطوات بالتفصيل.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">3</div>
+        <div class="flow-content">
+          <h4>🔬 اعزل المشكلة — Isolate</h4>
+          <p>استخدم dd() و dump() تضيق نطاق البحث. حدد في أي layer المشكلة (Controller? Service? Model? DB?).</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">4</div>
+        <div class="flow-content">
+          <h4>💡 اقترح الحل وجربه</h4>
+          <p>بعد ما حددت المشكلة، جرب الحل في branch منفصل. تأكد إن الحل مش بيكسر حاجة تانية.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">5</div>
+        <div class="flow-content">
+          <h4>✅ اكتب Test يمنع تكرار المشكلة</h4>
+          <p>اكتب Unit Test أو Feature Test يغطي الـ bug ده عشان ميرجعش مرة تانية في المستقبل.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">6</div>
+        <div class="flow-content">
+          <h4>📝 وثّق المشكلة والحل</h4>
+          <p>اكتب commit message واضح وشامل. لو المشكلة معقدة، اكتبها في الـ wiki أو documentation للـ team.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 8: CHALLENGES -->
+<section class="section" id="challenges">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">08 — التحديات</div>
+      <h2>Debugging <em>Challenges</em> 🎯</h2>
+      <p class="section-desc">تحديات عملية تطبق فيها اللي اتعلمته</p>
+    </div>
+
+    <div class="challenge-card reveal">
+      <div class="challenge-header">
+        <div class="challenge-level level-easy">سهل</div>
+        <div class="challenge-title">تحدي 1: اكتشف الـ N+1</div>
+      </div>
+      <div class="challenge-desc">
+        عندك controller بيجيب الـ orders مع الـ user لكل order. الـ Debugbar بيقولك 101 query لـ 100 order. اكتشف المشكلة وصلحها.
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">PHP — الكود المشكلة</span>
+        </div>
+        <div class="code-body"><pre><span class="kw">public function</span> <span class="fn">index</span>()
+{
+    <span class="var">$orders</span> = <span class="cls">Order</span>::<span class="fn">all</span>();
+    <span class="kw">return</span> <span class="fn">view</span>(<span class="str">'orders.index'</span>, <span class="fn">compact</span>(<span class="str">'orders'</span>));
+}
+
+<span class="cm">// في الـ view:</span>
+<span class="cm">// @foreach ($orders as $order)</span>
+<span class="cm">//     {{ $order->user->name }}</span>
+<span class="cm">// @endforeach</span></pre></div>
+      </div>
+      <button class="challenge-hint-btn" onclick="toggleHint(this)">💡 اظهر التلميح</button>
+      <div class="challenge-hint">
+        الحل: <code style="font-family:'JetBrains Mono';background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px">Order::with('user')->get()</code> — استخدم Eager Loading لتحميل الـ users مع الـ orders في query واحدة!
+      </div>
+    </div>
+
+    <div class="challenge-card reveal">
+      <div class="challenge-header">
+        <div class="challenge-level level-medium">متوسط</div>
+        <div class="challenge-title">تحدي 2: صلّح الـ Transaction</div>
+      </div>
+      <div class="challenge-desc">
+        الكود ده بيعمل error في منتصف العملية وبيسيب الـ database في حالة inconsistent. صلحه باستخدام DB Transaction مع try/catch مناسب.
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">PHP — الكود المشكلة</span>
+        </div>
+        <div class="code-body"><pre><span class="kw">public function</span> <span class="fn">transfer</span>(<span class="var">$fromId</span>, <span class="var">$toId</span>, <span class="var">$amount</span>)
+{
+    <span class="var">$from</span> = <span class="cls">Account</span>::<span class="fn">find</span>(<span class="var">$fromId</span>);
+    <span class="var">$from</span>->balance -= <span class="var">$amount</span>;
+    <span class="var">$from</span>-><span class="fn">save</span>(); <span class="cm">// ← لو هنا حصل error؟</span>
+
+    <span class="var">$to</span> = <span class="cls">Account</span>::<span class="fn">find</span>(<span class="var">$toId</span>);
+    <span class="var">$to</span>->balance += <span class="var">$amount</span>;
+    <span class="var">$to</span>-><span class="fn">save</span>();
+}</pre></div>
+      </div>
+      <button class="challenge-hint-btn" onclick="toggleHint(this)">💡 اظهر التلميح</button>
+      <div class="challenge-hint">
+        استخدم <code style="font-family:'JetBrains Mono';background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px">DB::transaction(function() {...})</code> لضمان إن إما العملية تنجح كلها أو تفشل كلها (Atomicity).
+      </div>
+    </div>
+
+    <div class="challenge-card reveal">
+      <div class="challenge-header">
+        <div class="challenge-level level-hard">صعب</div>
+        <div class="challenge-title">تحدي 3: اكتشف Memory Leak</div>
+      </div>
+      <div class="challenge-desc">
+        Command بتشتغل كل ساعة وبعد 3 أيام الـ server بيصل لـ 100% memory. استخدم Telescope وLogs علشان تكتشف وتصلح الـ memory leak.
+      </div>
+      <div class="code-block">
+        <div class="code-header">
+          <div class="code-dots"><span></span><span></span><span></span></div>
+          <span class="code-lang">PHP — Command مشبوهة</span>
+        </div>
+        <div class="code-body"><pre><span class="kw">public function</span> <span class="fn">handle</span>()
+{
+    <span class="cm">// بتجيب كل الـ users في الذاكرة!</span>
+    <span class="var">$users</span> = <span class="cls">User</span>::<span class="fn">all</span>(); <span class="cm">// ← المشكلة هنا</span>
+
+    <span class="kw">foreach</span> (<span class="var">$users</span> <span class="kw">as</span> <span class="var">$user</span>) {
+        <span class="var">$this</span>-><span class="fn">processUser</span>(<span class="var">$user</span>);
+    }
+}</pre></div>
+      </div>
+      <button class="challenge-hint-btn" onclick="toggleHint(this)">💡 اظهر التلميح</button>
+      <div class="challenge-hint">
+        استخدم <code style="font-family:'JetBrains Mono';background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px">User::chunk(100, fn($users) => ...)</code> أو <code style="font-family:'JetBrains Mono';background:var(--code-bg);padding:2px 6px;border-radius:4px;font-size:12px">User::cursor()</code> لمعالجة البيانات على دفعات بدل تحميلها كلها.
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SECTION 9: CHEATSHEET -->
+<section class="section" id="cheat">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">09 — المرجع السريع</div>
+      <h2>Laravel Debugging <em>Cheatsheet</em> 📌</h2>
+      <p class="section-desc">كل حاجة محتاجها في مكان واحد</p>
+    </div>
+
+    <div class="cheat-grid reveal">
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <span class="icon">🔎</span>
+          أوامر dd/dump
+        </div>
+        <div class="cheat-items">
+          <div class="cheat-item">
+            <code class="cheat-cmd">dd($var)</code>
+            <span class="cheat-desc">طباعة وإيقاف</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">dump($var)</code>
+            <span class="cheat-desc">طباعة بدون إيقاف</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">ddd($var)</code>
+            <span class="cheat-desc">طباعة في Telescope</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">$col->dd()</code>
+            <span class="cheat-desc">على Collections</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <span class="icon">📋</span>
+          Log Commands
+        </div>
+        <div class="cheat-items">
+          <div class="cheat-item">
+            <code class="cheat-cmd">Log::debug()</code>
+            <span class="cheat-desc">للـ development فقط</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">Log::info()</code>
+            <span class="cheat-desc">معلومات عامة</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">Log::warning()</code>
+            <span class="cheat-desc">تحذيرات</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">Log::error()</code>
+            <span class="cheat-desc">أخطاء</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">Log::channel()</code>
+            <span class="cheat-desc">channel مخصص</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <span class="icon">🗄</span>
+          Database Debug
+        </div>
+        <div class="cheat-items">
+          <div class="cheat-item">
+            <code class="cheat-cmd">->toSql()</code>
+            <span class="cheat-desc">اعرض الـ SQL query</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">DB::listen()</code>
+            <span class="cheat-desc">استمع لكل query</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">DB::getQueryLog()</code>
+            <span class="cheat-desc">سجل كل الـ queries</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">->with()</code>
+            <span class="cheat-desc">حل N+1 Problem</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <span class="icon">⚡</span>
+          Terminal Commands
+        </div>
+        <div class="cheat-items">
+          <div class="cheat-item">
+            <code class="cheat-cmd">tail -f laravel.log</code>
+            <span class="cheat-desc">تتبع الـ log live</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">queue:failed</code>
+            <span class="cheat-desc">عرض الـ failed jobs</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">telescope:prune</code>
+            <span class="cheat-desc">مسح Telescope data</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">config:cache</code>
+            <span class="cheat-desc">تحديث الـ config</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <span class="icon">🛡️</span>
+          Exception Handling
+        </div>
+        <div class="cheat-items">
+          <div class="cheat-item">
+            <code class="cheat-cmd">try/catch</code>
+            <span class="cheat-desc">الأساسي</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">report($e)</code>
+            <span class="cheat-desc">إرسال Exception للـ log</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">rescue()</code>
+            <span class="cheat-desc">try/catch مختصر</span>
+          </div>
+          <div class="cheat-item">
+            <code class="cheat-cmd">abort(404)</code>
+            <span class="cheat-desc">إيقاف برسالة</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cheat-card">
+        <div class="cheat-card-header">
+          <span class="icon">💡</span>
+          نصائح ذهبية
+        </div>
+        <div class="cheat-items">
+          <div class="cheat-item">
+            <span style="color:var(--yellow)">⭐</span>
+            <span class="cheat-desc">لا تسيب dd() في الـ production</span>
+          </div>
+          <div class="cheat-item">
+            <span style="color:var(--yellow)">⭐</span>
+            <span class="cheat-desc">استخدم APP_DEBUG=false في Production</span>
+          </div>
+          <div class="cheat-item">
+            <span style="color:var(--yellow)">⭐</span>
+            <span class="cheat-desc">اعمل Log لكل عملية مهمة</span>
+          </div>
+          <div class="cheat-item">
+            <span style="color:var(--yellow)">⭐</span>
+            <span class="cheat-desc">Telescope لـ Dev/Staging بس</span>
+          </div>
+          <div class="cheat-item">
+            <span style="color:var(--yellow)">⭐</span>
+            <span class="cheat-desc">اكتب Tests تمنع الـ bugs تتكرر</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <p style="direction:ltr;text-align:center;">Laravel Debugging — الدليل العملي الشامل</p>
+    <p style="margin-top:8px">صنع بـ <span>❤️</span> بواسطة <a style="color: inherit;" href="https://www.linkedin.com/in/eslam-mohamed-marey/">Eslam Mohamed</a></p>
+  </div>
+</footer>
+
+<script>
+// ===== SCROLL PROGRESS =====
+window.addEventListener('scroll', () => {
+  const scrolled = (window.scrollY / (document.body.scrollHeight - window.innerHeight)) * 100;
+  document.getElementById('progressBar').style.width = scrolled + '%';
+});
+
+// ===== REVEAL ON SCROLL =====
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('in-view');
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// ===== ACTIVE NAV =====
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('.nav-links a');
+
+window.addEventListener('scroll', () => {
+  let current = '';
+  sections.forEach(section => {
+    const top = section.offsetTop - 100;
+    if (window.scrollY >= top) current = section.id;
+  });
+  navLinks.forEach(link => {
+    link.classList.remove('active');
+    if (link.getAttribute('href') === '#' + current) link.classList.add('active');
+  });
+});
+
+// ===== SIMULATION =====
+function chooseSim(choice) {
+  const options = document.getElementById('simOptions');
+  const btns = options.querySelectorAll('.sim-btn');
+
+  // Hide all results first
+  document.querySelectorAll('.sim-result').forEach(r => r.classList.remove('visible'));
+
+  // Style the chosen button
+  btns.forEach(btn => {
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+  });
+
+  const selected = [...btns].find(b => b.getAttribute('onclick').includes(choice));
+  if (selected) {
+    selected.style.opacity = '1';
+    if (choice === 'telescope') selected.classList.add('selected-good');
+    else if (choice === 'logs') selected.classList.add('selected-ok');
+    else selected.classList.add('selected-bad');
+  }
+
+  // Show result
+  const result = document.getElementById('result-' + choice);
+  if (result) {
+    result.classList.add('visible');
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  document.getElementById('simResetBtn').classList.add('visible');
+}
+
+function resetSim() {
+  const options = document.getElementById('simOptions');
+  const btns = options.querySelectorAll('.sim-btn');
+  btns.forEach(btn => {
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.classList.remove('selected-good', 'selected-ok', 'selected-bad');
+  });
+  document.querySelectorAll('.sim-result').forEach(r => r.classList.remove('visible'));
+  document.getElementById('simResetBtn').classList.remove('visible');
+}
+
+// ===== PRACTICE QUIZ =====
+let score = 0;
+let answered = {};
+
+const feedbacks = {
+  q1: {
+    B: { ok: true, msg: '✅ صح تماماً! لازم تتحقق من قيمة الـ $email أولاً وبعدين تشوف هل فيه users بـ active=true. الـ dd($user) بعد القيمة Null مش هيفيدك.' },
+    _: { ok: false, msg: '❌ مش الأفضل. حاول تفكر: المشكلة ممكن في قيمة $email نفسها أو في شرط active. الأفضل تتحقق من Input الأول.' }
+  },
+  q2: {
+    A: { ok: true, msg: '✅ ممتاز! Telescope بيتتبع الـ Jobs والـ Queues ويعرضلك كل الـ exceptions بالتفصيل حتى لو الـ Job اشتغل في الخلفية.' },
+    _: { ok: false, msg: '❌ مش الخيار الأفضل. الـ Debugbar مش بيتتبع الـ Jobs. dd() في Queue مش هيظهر. Telescope هو الحل.' }
+  },
+  q3: {
+    C: { ok: true, msg: '✅ بالظبط! Debugbar بيعرضلك جنب الصفحة كل الـ queries ووقتهم. لو شفت queries كتيرة (N+1) هتعرف السبب فوراً.' },
+    _: { ok: false, msg: '❌ مش الأسرع. الـ Debugbar هو الأداة المثالية لمشاكل الـ performance في الـ Web pages لأنه بيعرض كل query بوقتها مباشرة.' }
+  },
+  q4: {
+    A: { ok: true, msg: '✅ صح! dd() = Die + Dump (بيوقف التنفيذ). dump() = بيطبع بس ويكمل الكود. في الـ APIs، dd() بيرجع HTML مكسور!' },
+    _: { ok: false, msg: '❌ الفرق الأساسي: dd() بيوقف تنفيذ الكود بعد الطباعة (Die). dump() بيطبع ويكمل الكود بشكل طبيعي.' }
+  },
+  q5: {
+    B: { ok: true, msg: '✅ صح! Log::channel("payments") بيكتب في الـ channel اللي عرّفته في config/logging.php خصيصاً للـ payments.' },
+    _: { ok: false, msg: '❌ مش الصح. لو عايز تكتب في channel معين، لازم تستخدم Log::channel("اسم_الـ_channel")->method($data).' }
+  }
+};
+
+function answer(btn, qId, choice, correct) {
+  if (answered[qId]) return;
+  answered[qId] = true;
+
+  const container = document.getElementById(qId);
+  container.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+
+  const isCorrect = choice === correct;
+  btn.classList.add(isCorrect ? 'correct' : 'wrong');
+
+  if (!isCorrect) {
+    container.querySelectorAll('.choice-btn').forEach(b => {
+      if (b.getAttribute('onclick').includes("'" + correct + "'")) {
+        b.classList.add('correct');
+      }
+    });
+  }
+
+  const fb = document.getElementById('fb-' + qId);
+  const qFb = feedbacks[qId];
+  const msgData = qFb[choice] || qFb['_'];
+  fb.className = 'q-feedback show ' + (msgData.ok ? 'ok' : 'no');
+  fb.textContent = msgData.msg;
+
+  if (isCorrect) {
+    score++;
+    document.getElementById('scoreNum').textContent = score;
+  }
+}
+
+// ===== SCENARIOS ACCORDION =====
+function toggleScenario(header) {
+  const body = header.nextElementSibling;
+  const isOpen = body.classList.contains('open');
+
+  // Close all
+  document.querySelectorAll('.scenario-body').forEach(b => b.classList.remove('open'));
+  document.querySelectorAll('.scenario-header').forEach(h => h.classList.remove('open'));
+
+  // Open if was closed
+  if (!isOpen) {
+    body.classList.add('open');
+    header.classList.add('open');
+  }
+}
+
+// ===== CHALLENGE HINTS =====
+function toggleHint(btn) {
+  const hint = btn.nextElementSibling;
+  const isShown = hint.classList.contains('show');
+  hint.classList.toggle('show', !isShown);
+  btn.textContent = isShown ? '💡 اظهر التلميح' : '🙈 اخفي التلميح';
+}
+
+// ===== MOCK TELESCOPE NAV =====
+document.querySelectorAll('.mock-nav-item').forEach(item => {
+  item.addEventListener('click', function() {
+    this.parentElement.querySelectorAll('.mock-nav-item').forEach(i => i.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+// ===== TYPING EFFECT FOR HERO =====
+// Simple subtle entrance animation trigger
+window.addEventListener('load', () => {
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    el.style.transitionDelay = (i * 0.05) + 's';
+  });
+});
+</script>
+</body>
+</html>
